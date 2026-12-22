@@ -1,6 +1,6 @@
 {
-  // Static starter: files in the repo root are served as-is, with index.html at /
-  "name": "interface-tools",
+  // Static Fabric studio: files in the repo root are served as-is, with index.html at /
+  "name": "fabric",
   "compatibility_date": "2026-10-19",
   "assets": {
     "directory": "."

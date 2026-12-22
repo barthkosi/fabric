@@ -1,11 +1,12 @@
 {
-  "name": "interface-tools",
+  "name": "fabric",
   "version": "1.0.0",
-  "description": "Static starter template for a single interactive prototype",
+  "description": "Fabric is a 3D cloth and fabric studio for weaving, lighting, and animating seamless cloth loops.",
   "main": "watch.js",
   "scripts": {
     "dev": "node watch.js",
-    "watch": "node watch.js"
+    "watch": "node watch.js",
+    "build": "node scripts/build.js"
   },
   "keywords": [],
   "author": "",
