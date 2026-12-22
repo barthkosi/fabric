@@ -1,0 +1,13 @@
+{
+  "name": "interface-tools",
+  "version": "1.0.0",
+  "description": "Static starter template for a single interactive prototype",
+  "main": "watch.js",
+  "scripts": {
+    "dev": "node watch.js",
+    "watch": "node watch.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

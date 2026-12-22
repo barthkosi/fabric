@@ -1,0 +1,10 @@
+{
+  // Static starter: files in the repo root are served as-is, with index.html at /
+  "name": "interface-tools",
+  "compatibility_date": "2026-10-19",
+  "assets": {
+    "directory": "."
+  },
+  // Required for branch preview builds (`npx wrangler preview`); empty is fine
+  "previews": {}
+}

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f6f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1d1d1d" media="(prefers-color-scheme: dark)" />
+    <title>Prototype Template</title>
+    <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="../../favicon.ico" sizes="any" />
+    <script>
+      (() => {
+        const LIGHT = "#f6f6f6";
+        const DARK = "#1d1d1d";
+        const mq = window.matchMedia("(prefers-color-scheme: dark)");
+
+        const syncThemeColor = (color) => {
+          document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.remove());
+          const meta = document.createElement("meta");
+          meta.setAttribute("name", "theme-color");
+          meta.setAttribute("content", color);
+          document.head.appendChild(meta);
+        };
+
+        const applyTheme = (dark) => {
+          const color = dark ? DARK : LIGHT;
+          const scheme = dark ? "dark" : "light";
+          const root = document.documentElement;
+          root.dataset.theme = scheme;
+          root.style.colorScheme = scheme;
+          syncThemeColor(color);
+        };
+
+        applyTheme(mq.matches);
+        mq.addEventListener("change", (event) => applyTheme(event.matches));
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" />
+    <!-- Paths below are relative to this file. The live starter at / uses root-relative paths. -->
+    <link rel="stylesheet" href="components.css" />
+    <link rel="stylesheet" href="../../style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <h1 class="sr-only">Prototype Template</h1>
+
+      <main class="stage-area" aria-label="Prototype stage">
+        <div class="stage-card" id="stage">
+          <div class="preview" id="preview" data-layout="card" data-align="center" data-surface="plain" data-grid="on" data-labels="on">
+            <div class="preview-grid" aria-hidden="true"></div>
+            <div class="preview-artboard" id="preview-artboard"></div>
+          </div>
+          <div class="stage-toast" id="stage-toast" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="stage-toolbar-wrap" id="stage-toolbar-wrap">
+          <div class="export-popover" id="export-popover" hidden>
+            <button type="button" class="popover-item" id="exp-copy-json">
+              <span class="popover-item-left" data-icon="copy">Copy JSON</span>
+              <span class="popover-meta">State</span>
+            </button>
+            <button type="button" class="popover-item" id="exp-copy-svg">
+              <span class="popover-item-left" data-icon="copy">Copy SVG</span>
+              <span class="popover-meta">Markup</span>
+            </button>
+            <button type="button" class="popover-item" id="exp-download-svg">
+              <span class="popover-item-left" data-icon="download">Download SVG</span>
+              <span class="popover-meta">Vector</span>
+            </button>
+            <button type="button" class="popover-item is-danger" id="exp-reset">
+              <span class="popover-item-left" data-icon="reset">Reset Canvas</span>
+            </button>
+          </div>
+
+          <div class="stage-toolbar" role="toolbar" aria-label="Stage actions">
+            <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-grid" aria-label="Toggle grid" title="Toggle grid"></button>
+            <span class="toolbar-divider" aria-hidden="true"></span>
+            <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-undo" aria-label="Undo" title="Undo (Ctrl/⌘ Z)"></button>
+            <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-redo" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"></button>
+            <span class="toolbar-divider" aria-hidden="true"></span>
+            <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-shuffle" aria-label="Cycle preset" title="Cycle preset layout"></button>
+            <div class="if-btn-double">
+              <button type="button" id="tb-export" title="Copy JSON">
+                <span id="tb-export-icon"></span>
+                <span>Export</span>
+              </button>
+              <button type="button" class="if-btn-double-caret" id="tb-export-caret" aria-label="Export options" aria-expanded="false"></button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <aside class="sidebar" aria-label="Controls sidebar">
+        <div class="panel-tabs" id="panel-tabs" role="tablist" aria-label="Editor sections">
+          <button type="button" class="panel-tab" role="tab" data-tab="controls" aria-selected="true">Controls</button>
+          <button type="button" class="panel-tab" role="tab" data-tab="layouts" aria-selected="false">Layouts</button>
+          <button type="button" class="panel-tab" role="tab" data-tab="layers" aria-selected="false">
+            Layers <span class="panel-tab-count" id="tab-layer-count"></span>
+          </button>
+          <div class="panel-tab-indicator" aria-hidden="true"></div>
+        </div>
+
+        <div class="sidebar-body">
+          <div class="tab-pane" id="pane-controls" role="tabpanel"></div>
+          <div class="tab-pane" id="pane-layouts" role="tabpanel" hidden></div>
+          <div class="tab-pane" id="pane-layers" role="tabpanel" hidden>
+            <section class="if-section">
+              <ul class="layer-list" id="layer-list"></ul>
+            </section>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <script src="components.js"></script>
+    <script src="../../app.js"></script>
+  </body>
+</html>

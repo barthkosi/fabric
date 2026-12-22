@@ -1,0 +1,16 @@
+# Not part of the website: keep these out of the deployed assets
+.git/
+.gitignore
+.assetsignore
+wrangler.jsonc
+node_modules/
+.claude/
+.agent/
+.agents/
+.vscode/
+.env
+.env.*
+package.json
+package-lock.json
+watch.js
+tasks/
