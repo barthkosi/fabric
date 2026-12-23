@@ -6,10 +6,22 @@ export const ASPECTS = {
   "9:16": 9 / 16,
 };
 
+export const STAGE_W = 1350;
+export const STAGE_H = 1080;
+export const CLOTH_W = 2400;
+export const CLOTH_H = 1500;
+export const CROP_LEFT = 195;
+export const CROP_TOP = 224;
+export const KEY_LIGHT_POS = { x: -900, y: 500, z: 420 };
+export const FILL_LIGHT_POS = { x: 700, y: -300, z: 500 };
+export const KEY_LIGHT_RADIUS = Math.hypot(KEY_LIGHT_POS.x, KEY_LIGHT_POS.y, KEY_LIGHT_POS.z);
+export const KEY_AZIMUTH = (Math.atan2(KEY_LIGHT_POS.z, KEY_LIGHT_POS.x) * 180) / Math.PI;
+export const KEY_ELEVATION = (Math.asin(KEY_LIGHT_POS.y / KEY_LIGHT_RADIUS) * 180) / Math.PI;
+
 export const DEFAULTS = {
   surface: "meji",
   fit: "cover",
-  cornerRadius: 48,
+  cornerRadius: 0,
   fill: "#1c1e1d",
   tintStrength: 0,
   browserUrl: "mejimeji.co",
@@ -24,14 +36,14 @@ export const DEFAULTS = {
   offsetX: 0,
   offsetY: 0,
   framing: "cropped",
-  tiltX: 6,
-  tiltY: -9,
+  tiltX: 0,
+  tiltY: 0,
   rotZ: 0,
-  ortho: false,
+  ortho: true,
   weavePattern: "plain",
   weaveScale: 1,
-  weaveDepth: 3.1,
-  weaveContrast: 0.52,
+  weaveDepth: 1.8,
+  weaveContrast: 1,
   roughness: 0.82,
   sheen: 0.25,
   sheenColor: "#8a8a8a",
@@ -47,15 +59,15 @@ export const DEFAULTS = {
   windDir: 0,
   speed: 1,
   pinning: "free",
-  cursorWind: true,
+  cursorWind: false,
   background: "#324038",
   transparentBg: false,
-  keyAzimuth: 140,
-  keyElevation: 48,
-  keyIntensity: 1.35,
-  fillIntensity: 0.45,
-  ambient: 0.72,
-  lightWarmth: 0.08,
+  keyAzimuth: KEY_AZIMUTH,
+  keyElevation: KEY_ELEVATION,
+  keyIntensity: 1.914,
+  fillIntensity: 0.462,
+  ambient: 1.518,
+  lightWarmth: 0,
 };
 
 export const BG_SWATCHES = [

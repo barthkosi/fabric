@@ -1,9 +1,24 @@
 import * as THREE from "three";
 import { createWeaveCanvas, weaveRepeat } from "./weave.js";
-import { renderArtwork } from "./artwork.js";
+import { loadMejiImage, renderArtwork, usesDirectMejiArt } from "./artwork.js";
+import {
+  CLOTH_H,
+  CLOTH_W,
+  CROP_LEFT,
+  CROP_TOP,
+  FILL_LIGHT_POS,
+  KEY_ELEVATION,
+  KEY_AZIMUTH,
+  KEY_LIGHT_POS,
+  KEY_LIGHT_RADIUS,
+  STAGE_H,
+  STAGE_W,
+} from "./defaults.js";
 
 const SEG_X = 180;
+const SEG_Y_DEFAULT = 112;
 const PI = Math.PI;
+const MEJI_ART_SRC = "assets/meji-meji-browser.png";
 
 export const MOTION_PRESETS = {
   meji: { amplitude: 1, sway: 1, frequency: 1, turbulence: 0, speed: 1, pinning: "free" },
@@ -39,7 +54,7 @@ function pinWeight(u, v, mode) {
   return 1;
 }
 
-function lightPosition(azimuth, elevation, radius = 8) {
+function lightPosition(azimuth, elevation, radius = KEY_LIGHT_RADIUS) {
   const az = THREE.MathUtils.degToRad(azimuth);
   const el = THREE.MathUtils.degToRad(elevation);
   return new THREE.Vector3(
@@ -47,6 +62,15 @@ function lightPosition(azimuth, elevation, radius = 8) {
     Math.sin(el) * radius,
     Math.cos(el) * Math.sin(az) * radius
   );
+}
+
+function configureArtTexture(texture) {
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 export class ClothStudio {
@@ -64,6 +88,7 @@ export class ClothStudio {
     this.lastFrame = performance.now();
     this.fps = 60;
     this.recording = false;
+    this.mejiTexture = null;
   }
 
   async init(state) {
@@ -76,16 +101,19 @@ export class ClothStudio {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.setClearColor(0x000000, 0);
 
     this.scene = new THREE.Scene();
-    this.persp = new THREE.PerspectiveCamera(32, 1, 0.1, 80);
-    this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
-    this.camera = this.persp;
+    this.persp = new THREE.PerspectiveCamera(32, 1, 0.1, 6000);
+    this.ortho = new THREE.OrthographicCamera(-STAGE_W / 2, STAGE_W / 2, STAGE_H / 2, -STAGE_H / 2, 0.1, 6000);
+    this.camera = this.ortho;
 
-    this.ambient = new THREE.AmbientLight(0xffffff, 0.72);
-    this.key = new THREE.DirectionalLight(0xffffff, 1.35);
-    this.fill = new THREE.DirectionalLight(0xffffff, 0.45);
+    this.ambient = new THREE.AmbientLight(0xffffff, 1.518);
+    this.key = new THREE.DirectionalLight(0xffffff, 1.914);
+    this.key.position.set(KEY_LIGHT_POS.x, KEY_LIGHT_POS.y, KEY_LIGHT_POS.z);
+    this.fill = new THREE.DirectionalLight(0xffffff, 0.462);
+    this.fill.position.set(FILL_LIGHT_POS.x, FILL_LIGHT_POS.y, FILL_LIGHT_POS.z);
     this.scene.add(this.ambient, this.key, this.fill);
 
     this.raycaster = new THREE.Raycaster();
@@ -101,17 +129,24 @@ export class ClothStudio {
     this.resize();
     this.loop = this.loop.bind(this);
     this.raf = requestAnimationFrame(this.loop);
+    window.__renderAt = (t) => {
+      this.scrub = t / Math.max(0.001, this.state.loopDuration);
+      this.playing = false;
+      this.deform(t);
+      this.renderer.render(this.scene, this.camera);
+    };
   }
 
   clothSize() {
     const aspect = this.state.resolvedAspect;
-    const width = 18;
-    const height = width / aspect;
-    return { width, height };
+    if (Math.abs(aspect - 16 / 10) < 1e-6) return { width: CLOTH_W, height: CLOTH_H };
+    if (aspect >= 1) return { width: CLOTH_W, height: CLOTH_W / aspect };
+    return { width: CLOTH_H * aspect, height: CLOTH_H };
   }
 
   segments() {
     const aspect = this.state.resolvedAspect;
+    if (Math.abs(aspect - 16 / 10) < 1e-6) return { segX: SEG_X, segY: SEG_Y_DEFAULT };
     const segX = SEG_X;
     const segY = Math.max(48, Math.round(SEG_X / aspect));
     return { segX, segY };
@@ -129,13 +164,12 @@ export class ClothStudio {
     this.uvs = this.geometry.attributes.uv.array;
     this.material = new THREE.MeshPhysicalMaterial({
       transparent: true,
+      color: 0xffffff,
       roughness: 0.82,
       metalness: 0,
       sheen: 0.25,
       sheenRoughness: 0.7,
       sheenColor: new THREE.Color(0x8a8a8a),
-      side: THREE.DoubleSide,
-      alphaTest: 0.08,
     });
     this.material.onBeforeCompile = (shader) => {
       shader.uniforms.uWeaveContrast = { value: this.state.weaveContrast };
@@ -149,26 +183,38 @@ export class ClothStudio {
           "#include <map_fragment>",
           `#include <map_fragment>
            #ifdef USE_BUMPMAP
-             float weaveSample = texture2D(bumpMap, vBumpMapUv).r;
-             float weaveMix = smoothstep(0.22, 0.78, weaveSample);
-             float weaveShade = mix(1.0 - uWeaveContrast, 1.0 + uWeaveContrast * 0.55, weaveMix);
-             diffuseColor.rgb *= weaveShade;
+             float weaveShade = texture2D(bumpMap, vBumpMapUv).r;
+             float weaveLow = mix(1.0, 0.78, uWeaveContrast);
+             float weaveHigh = mix(1.0, 1.22, uWeaveContrast);
+             diffuseColor.rgb *= mix(weaveLow, weaveHigh, smoothstep(0.30, 0.72, weaveShade));
            #endif`
         );
       this.shader = shader;
     };
+    this.material.customProgramCacheKey = () => "cloth-weave";
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.scene.add(this.mesh);
     this.windField = new Float32Array(this.geometry.attributes.position.count);
   }
 
+  async loadDirectMejiTexture() {
+    if (this.mejiTexture) return this.mejiTexture;
+    await loadMejiImage();
+    const texture = await new Promise((resolve, reject) => {
+      new THREE.TextureLoader().load(MEJI_ART_SRC, resolve, undefined, reject);
+    });
+    this.mejiTexture = configureArtTexture(texture);
+    return this.mejiTexture;
+  }
+
   async refreshArtwork() {
-    const canvas = await renderArtwork(this.state, this.image);
-    if (this.map) this.map.dispose();
-    this.map = new THREE.CanvasTexture(canvas);
-    this.map.colorSpace = THREE.SRGBColorSpace;
-    this.map.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-    this.map.needsUpdate = true;
+    if (this.map && this.map !== this.mejiTexture) this.map.dispose();
+    if (usesDirectMejiArt(this.state)) {
+      this.map = await this.loadDirectMejiTexture();
+    } else {
+      const canvas = await renderArtwork(this.state, this.image);
+      this.map = configureArtTexture(new THREE.CanvasTexture(canvas));
+    }
     this.material.map = this.map;
     this.material.needsUpdate = true;
   }
@@ -178,12 +224,12 @@ export class ClothStudio {
     if (this.bump) this.bump.dispose();
     this.bump = new THREE.CanvasTexture(canvas);
     this.bump.wrapS = this.bump.wrapT = THREE.RepeatWrapping;
-    const repeat = weaveRepeat(this.state.weavePattern, this.state.weaveScale);
-    const aspect = this.state.resolvedAspect;
-    this.bump.repeat.set(repeat, repeat / aspect);
+    this.bump.anisotropy = 8;
+    const repeat = weaveRepeat(this.state.weavePattern, this.state.weaveScale, this.state.resolvedAspect);
+    this.bump.repeat.set(repeat.x, repeat.y);
     this.bump.needsUpdate = true;
     this.material.bumpMap = this.state.weavePattern === "none" ? null : this.bump;
-    this.material.bumpScale = this.state.weavePattern === "none" ? 0 : this.state.weaveDepth * 0.18;
+    this.material.bumpScale = this.state.weavePattern === "none" ? 0 : this.state.weaveDepth;
     this.material.needsUpdate = true;
   }
 
@@ -192,7 +238,7 @@ export class ClothStudio {
     this.material.sheen = this.state.sheen;
     this.material.sheenColor = hexToColor(this.state.sheenColor);
     this.material.opacity = this.state.opacity;
-    this.material.bumpScale = this.state.weavePattern === "none" ? 0 : this.state.weaveDepth * 0.18;
+    this.material.bumpScale = this.state.weavePattern === "none" ? 0 : this.state.weaveDepth;
     if (this.shader) this.shader.uniforms.uWeaveContrast.value = this.state.weaveContrast;
     this.material.needsUpdate = true;
   }
@@ -205,10 +251,13 @@ export class ClothStudio {
     this.ambient.color.copy(warm);
     this.key.intensity = this.state.keyIntensity;
     this.key.color.copy(warm);
-    this.key.position.copy(lightPosition(this.state.keyAzimuth, this.state.keyElevation));
+    const azDefault = Math.abs(this.state.keyAzimuth - KEY_AZIMUTH) < 1e-6;
+    const elDefault = Math.abs(this.state.keyElevation - KEY_ELEVATION) < 1e-6;
+    if (azDefault && elDefault) this.key.position.set(KEY_LIGHT_POS.x, KEY_LIGHT_POS.y, KEY_LIGHT_POS.z);
+    else this.key.position.copy(lightPosition(this.state.keyAzimuth, this.state.keyElevation));
     this.fill.intensity = this.state.fillIntensity;
     this.fill.color.copy(cool);
-    this.fill.position.set(4.5, -3.2, 3.4);
+    this.fill.position.set(FILL_LIGHT_POS.x, FILL_LIGHT_POS.y, FILL_LIGHT_POS.z);
   }
 
   applyBackground() {
@@ -224,38 +273,36 @@ export class ClothStudio {
     this.stage.style.setProperty("--stage-bg", this.state.transparentBg ? "transparent" : this.state.background);
   }
 
+  fitView(contentW, contentH) {
+    const aspect = this.viewAspect || 1;
+    const scale = Math.max(0.05, this.state.fabricScale);
+    let viewW;
+    let viewH;
+    if (aspect >= contentW / contentH) {
+      viewH = contentH / scale;
+      viewW = viewH * aspect;
+    } else {
+      viewW = contentW / scale;
+      viewH = viewW / aspect;
+    }
+    return { viewW, viewH };
+  }
+
   applyCamera() {
     const { width, height } = this.clothSize();
     const aspect = this.viewAspect || 1;
     this.camera = this.state.ortho ? this.ortho : this.persp;
-    const framing = this.state.framing;
+    const cropped = this.state.framing === "cropped";
     const scale = this.state.fabricScale;
-    const cropped = framing === "cropped";
-    const targetX = cropped ? -width * 0.16 + this.state.offsetX : this.state.offsetX;
-    const targetY = cropped ? height * 0.14 + this.state.offsetY : this.state.offsetY;
-    const fit = cropped ? 0.7 : 1.24;
-    const vFov = THREE.MathUtils.degToRad(32);
-    const fitH = (height * fit) / (2 * Math.tan(vFov / 2));
-    const fitW = (width * fit) / (2 * Math.tan(vFov / 2) * aspect);
-    const dist = Math.max(fitH, fitW) / scale;
 
-    if (this.state.ortho) {
-      const viewH = Math.max(height * fit, (width * fit) / aspect) / scale;
-      const viewW = viewH * aspect;
-      this.ortho.left = -viewW / 2;
-      this.ortho.right = viewW / 2;
-      this.ortho.top = viewH / 2;
-      this.ortho.bottom = -viewH / 2;
-      this.ortho.position.set(targetX, targetY, 20);
-      this.ortho.lookAt(targetX, targetY, 0);
-      this.ortho.updateProjectionMatrix();
+    if (cropped) {
+      this.mesh.position.set(
+        CROP_LEFT + width / 2 - STAGE_W / 2 + this.state.offsetX,
+        -(CROP_TOP + height / 2 - STAGE_H / 2) + this.state.offsetY,
+        0
+      );
     } else {
-      this.persp.aspect = aspect;
-      this.persp.near = 0.1;
-      this.persp.far = 80;
-      this.persp.position.set(targetX, targetY, dist);
-      this.persp.lookAt(targetX, targetY, 0);
-      this.persp.updateProjectionMatrix();
+      this.mesh.position.set(this.state.offsetX, this.state.offsetY, 0);
     }
 
     this.mesh.rotation.set(
@@ -263,6 +310,42 @@ export class ClothStudio {
       THREE.MathUtils.degToRad(this.state.tiltY),
       THREE.MathUtils.degToRad(this.state.rotZ)
     );
+
+    const contentW = cropped ? STAGE_W : width * 1.12;
+    const contentH = cropped ? STAGE_H : height * 1.12;
+    const { viewW, viewH } = this.fitView(contentW, contentH);
+
+    if (this.state.ortho) {
+      this.ortho.left = -viewW / 2;
+      this.ortho.right = viewW / 2;
+      this.ortho.top = viewH / 2;
+      this.ortho.bottom = -viewH / 2;
+      this.ortho.near = 0.1;
+      this.ortho.far = 6000;
+      this.ortho.position.set(0, 0, 1800);
+      this.ortho.lookAt(0, 0, 0);
+      this.ortho.updateProjectionMatrix();
+    } else {
+      const vFov = THREE.MathUtils.degToRad(32);
+      const distH = viewH / (2 * Math.tan(vFov / 2));
+      const distW = viewW / (2 * Math.tan(vFov / 2) * aspect);
+      const dist = Math.max(distH, distW);
+      this.persp.aspect = aspect;
+      this.persp.near = 0.1;
+      this.persp.far = 6000;
+      this.persp.fov = 32;
+      this.persp.position.set(0, 0, dist);
+      this.persp.lookAt(0, 0, 0);
+      this.persp.updateProjectionMatrix();
+    }
+  }
+
+  worldPerPixel() {
+    const w = this.canvas.clientWidth || 1;
+    if (this.camera?.isOrthographicCamera) return (this.camera.right - this.camera.left) / w;
+    const dist = Math.abs(this.camera?.position.z || 1800);
+    const vFov = THREE.MathUtils.degToRad(this.camera?.fov || 32);
+    return (2 * Math.tan(vFov / 2) * dist) / (this.canvas.clientHeight || 1);
   }
 
   resize() {
@@ -328,13 +411,15 @@ export class ClothStudio {
     const sin = Math.sin(wind);
     const pinning = this.state.pinning;
     const count = pos.count;
+    const sx = width / CLOTH_W;
+    const sy = height / CLOTH_H;
 
     for (let i = 0; i < count; i += 1) {
       const ix = i * 3;
       const x0 = rest[ix];
       const y0 = rest[ix + 1];
-      const px = x0 * (1800 / width);
-      const py = y0 * (1120 / height);
+      const px = x0 * (CLOTH_W / width);
+      const py = y0 * (CLOTH_H / height);
       const xr = px * cos + py * sin;
       const yr = -px * sin + py * cos;
 
@@ -360,11 +445,9 @@ export class ClothStudio {
       const pin = pinWeight(u, v, pinning);
       const windPush = this.windField[i] || 0;
 
-      const sx = width / 1800;
-      const sy = height / 1120;
       pos.array[ix] = x0 + dx * sway * pin * sx;
       pos.array[ix + 1] = y0 + dy * sway * pin * sy;
-      pos.array[ix + 2] = (z * amp + windPush) * pin * sx;
+      pos.array[ix + 2] = (z * amp + windPush) * pin;
     }
     pos.needsUpdate = true;
     this.geometry.computeVertexNormals();
@@ -381,7 +464,7 @@ export class ClothStudio {
     if (!hits.length) return;
     this.mesh.worldToLocal(this.hit.copy(hits[0].point));
     const pos = this.geometry.attributes.position;
-    const radius = 1.55;
+    const radius = 220;
     const force = 42 + Math.hypot(this.pointer.vx, this.pointer.vy) * 18;
     for (let i = 0; i < pos.count; i += 1) {
       const dx = this.rest[i * 3] - this.hit.x;

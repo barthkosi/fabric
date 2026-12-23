@@ -11,6 +11,7 @@ const required = [
   "js/weave.js",
   "js/defaults.js",
   "vendor/three.module.js",
+  "assets/meji-meji-browser.png",
   "components/interface/components.js",
   "components/interface/components.css",
   "wrangler.jsonc",

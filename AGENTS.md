@@ -7,7 +7,8 @@ Fabric is a static, zero-build-step 3D cloth and fabric studio. Cloudflare Worke
 - **`index.html`** — Fabric workbench markup, theme sync, and import map for vendored Three.js.
 - **`app.js`** — Sidebar controls, upload/paste/drop, undo/redo, and export actions.
 - **`js/cloth.js`** — Three.js renderer, original Meji Breeze wave math, pinning, cursor wind, PNG and loop export.
-- **`js/artwork.js`** — High-res Canvas2D surface presets with alpha-masked rounded corners.
+- **`js/artwork.js`** — Surface presets. The default Meji Meji cloth uses `assets/meji-meji-browser.png`; other surfaces are drawn on a high-res Canvas2D with alpha-masked rounded corners.
+- **`assets/meji-meji-browser.png`** — Original 2400×1500 Meji Meji browser artwork used by the default cloth.
 - **`js/weave.js`** — Procedural weave maps for bump and diffuse shading.
 - **`style.css`** — Fabric-only styles layered on the shared workbench kit.
 - **`components/interface/`** — Shared Icon Factory workbench UI.

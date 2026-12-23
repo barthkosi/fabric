@@ -373,23 +373,23 @@ function buildFabricPane() {
   controls.offsetX = IF.createSlider({
     title: "Offset X",
     value: state.offsetX,
-    min: -6,
-    max: 6,
-    step: 0.05,
+    min: -900,
+    max: 900,
+    step: 1,
     onInput: (value) => applyLive({ offsetX: value }),
     onChange: () => commit(),
   });
   controls.offsetY = IF.createSlider({
     title: "Offset Y",
     value: state.offsetY,
-    min: -6,
-    max: 6,
-    step: 0.05,
+    min: -900,
+    max: 900,
+    step: 1,
     onInput: (value) => applyLive({ offsetY: value }),
     onChange: () => commit(),
   });
   offsets.append(controls.offsetX.el, controls.offsetY.el);
-  const framingRow = segmentRow("framing", [["cropped", "Cropped Corner"], ["centered", "Centered Sheet"]], (value) => applyLive({ framing: value }, { record: true }));
+  const framingRow = segmentRow("framing", [["cropped", "Original Crop"], ["centered", "Centered"]], (value) => applyLive({ framing: value }, { record: true }));
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
   resetBtn.className = "if-btn if-btn-secondary if-btn-full";
@@ -466,7 +466,7 @@ function buildFabricPane() {
     title: "Weave Contrast",
     value: state.weaveContrast,
     min: 0,
-    max: 1,
+    max: 1.6,
     step: 0.01,
     onInput: (value) => applyLive({ weaveContrast: value }),
     onChange: () => commit(),
@@ -697,7 +697,7 @@ function buildStagePane() {
     value: state.keyAzimuth,
     min: 0,
     max: 360,
-    step: 1,
+    step: 0.1,
     format: (v) => `${Math.round(v)}°`,
     onInput: (value) => applyLive({ keyAzimuth: value }),
     onChange: () => commit(),
@@ -707,7 +707,7 @@ function buildStagePane() {
     value: state.keyElevation,
     min: 5,
     max: 85,
-    step: 1,
+    step: 0.1,
     format: (v) => `${Math.round(v)}°`,
     onInput: (value) => applyLive({ keyElevation: value }),
     onChange: () => commit(),
@@ -734,7 +734,7 @@ function buildStagePane() {
     title: "Ambient",
     value: state.ambient,
     min: 0,
-    max: 1.6,
+    max: 2.5,
     step: 0.01,
     onInput: (value) => applyLive({ ambient: value }),
     onChange: () => commit(),
@@ -807,8 +807,9 @@ function bindStage() {
   canvas.addEventListener("pointermove", (event) => {
     studio.pointerFromEvent(event);
     if (!dragging) return;
-    const dx = (event.clientX - lastX) * -0.012;
-    const dy = (event.clientY - lastY) * 0.012;
+    const world = studio.worldPerPixel();
+    const dx = (event.clientX - lastX) * world;
+    const dy = (event.clientY - lastY) * -world;
     lastX = event.clientX;
     lastY = event.clientY;
     applyLive({ offsetX: state.offsetX + dx, offsetY: state.offsetY + dy });

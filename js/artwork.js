@@ -1,6 +1,7 @@
 /** High-res Canvas2D artwork for cloth surfaces, with alpha-masked corners. */
 
 const LONG_SIDE = 2048;
+const MEJI_ART_SRC = "assets/meji-meji-browser.png";
 
 export const SURFACE_PRESETS = [
   { id: "meji", name: "Meji Meji Browser" },
@@ -10,6 +11,39 @@ export const SURFACE_PRESETS = [
   { id: "solid", name: "Solid Dyed Cloth" },
   { id: "upload", name: "Uploaded Image" },
 ];
+
+let mejiImagePromise = null;
+
+export function loadMejiImage() {
+  if (!mejiImagePromise) {
+    mejiImagePromise = new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("Couldn't load Meji Meji artwork"));
+      image.src = MEJI_ART_SRC;
+    });
+  }
+  return mejiImagePromise;
+}
+
+export function mejiCopyIsDefault(state) {
+  return (
+    (state.browserUrl || "mejimeji.co") === "mejimeji.co" &&
+    (state.browserTitle || "Meji Meji") === "Meji Meji" &&
+    (state.browserCopy || "A quiet browser window, printed onto cloth.") ===
+      "A quiet browser window, printed onto cloth."
+  );
+}
+
+export function usesDirectMejiArt(state) {
+  return (
+    state.surface === "meji" &&
+    mejiCopyIsDefault(state) &&
+    (state.cornerRadius || 0) <= 0 &&
+    (state.tintStrength || 0) <= 0 &&
+    Math.abs((state.resolvedAspect || 16 / 10) - 16 / 10) < 1e-6
+  );
+}
 
 export function canvasSize(aspect) {
   if (aspect >= 1) return { width: LONG_SIDE, height: Math.round(LONG_SIDE / aspect) };
@@ -278,7 +312,16 @@ export async function renderArtwork(state, image) {
   else if (state.surface === "silk") drawSilk(ctx, width, height, state);
   else if (state.surface === "swiss") drawSwiss(ctx, width, height);
   else if (state.surface === "solid") drawSolid(ctx, width, height, state);
-  else drawMejiBrowser(ctx, width, height, state);
+  else if (mejiCopyIsDefault(state)) {
+    const meji = await loadMejiImage();
+    drawImageFit(ctx, meji, width, height, state.fit || "stretch");
+    if (state.tintStrength > 0) {
+      ctx.fillStyle = state.fill;
+      ctx.globalAlpha = state.tintStrength;
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalAlpha = 1;
+    }
+  } else drawMejiBrowser(ctx, width, height, state);
 
   const radiusPx = (state.cornerRadius / 200) * Math.min(width, height) * 0.22;
   applyCornerMask(ctx, width, height, radiusPx);

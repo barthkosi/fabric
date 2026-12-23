@@ -2,7 +2,7 @@
 
 Fabric is a richly customizable 3D cloth and fabric studio. It lives at [fabric.barthkosi.com](https://fabric.barthkosi.com).
 
-The default look is the Meji Meji browser window, waving as one seamless cloth sheet with the original **Meji Breeze** loop.
+The default look matches the original Meji Meji `loop-green.html` cloth: the embedded browser artwork, Meji green stage, orthographic cropped framing, and the seamless **Meji Breeze** loop.
 
 ## What you can do
 

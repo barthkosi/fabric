@@ -2,9 +2,25 @@
 
 const SIZE = 256;
 
-function makeCanvas() {
+function makeCanvas(size = SIZE) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = SIZE;
+  canvas.width = canvas.height = size;
+  return canvas;
+}
+
+/** Exact loop-green.html plain weave: 64×64, 4px cells, #b4b4b4 / #5a5a5a on #808080. */
+export function createOriginalPlainWeaveCanvas() {
+  const canvas = makeCanvas(64);
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#808080";
+  g.fillRect(0, 0, 64, 64);
+  for (let y = 0; y < 64; y += 4) {
+    for (let x = 0; x < 64; x += 4) {
+      const over = ((x + y) / 4) % 2 === 0;
+      g.fillStyle = over ? "#b4b4b4" : "#5a5a5a";
+      g.fillRect(x, y, over ? 4 : 1.5, over ? 1.5 : 4);
+    }
+  }
   return canvas;
 }
 
@@ -148,6 +164,7 @@ export const WEAVE_OPTIONS = [
 ];
 
 export function createWeaveCanvas(pattern) {
+  if (pattern === "plain") return createOriginalPlainWeaveCanvas();
   const canvas = makeCanvas();
   const ctx = canvas.getContext("2d");
   const image = ctx.createImageData(SIZE, SIZE);
@@ -156,9 +173,15 @@ export function createWeaveCanvas(pattern) {
   return canvas;
 }
 
-export function weaveRepeat(pattern, scale) {
+export function weaveRepeat(pattern, scale, aspect = 16 / 10) {
+  const safeScale = Math.max(0.18, scale);
+  if (pattern === "plain") {
+    return {
+      x: 42 / safeScale,
+      y: (26 / safeScale) * ((16 / 10) / Math.max(0.2, aspect)),
+    };
+  }
   const base = {
-    plain: 18,
     twill: 16,
     herringbone: 14,
     linen: 20,
@@ -167,5 +190,6 @@ export function weaveRepeat(pattern, scale) {
     silk: 28,
     none: 1,
   }[pattern] || 18;
-  return Math.max(1.5, base / Math.max(0.18, scale));
+  const x = Math.max(1.5, base / safeScale);
+  return { x, y: x / Math.max(0.2, aspect) };
 }
