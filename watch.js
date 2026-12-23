@@ -132,7 +132,10 @@ function startServer() {
       '.jpeg': 'image/jpeg',
       '.gif': 'image/gif',
       '.svg': 'image/svg+xml',
+      '.webp': 'image/webp',
       '.ico': 'image/x-icon',
+      '.webm': 'video/webm',
+      '.mp4': 'video/mp4',
       '.woff': 'font/woff',
       '.woff2': 'font/woff2',
       '.html': 'text/html'

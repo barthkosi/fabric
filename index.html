@@ -5,9 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#f6f6f6" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1d1d1d" media="(prefers-color-scheme: dark)" />
-    <title>Prototype Template</title>
+    <meta name="description" content="Fabric is a 3D cloth and fabric studio for weaving, lighting, and animating seamless cloth loops." />
+    <title>Fabric</title>
+    <link rel="canonical" href="https://fabric.barthkosi.com/" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="favicon.ico" sizes="any" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Fabric" />
+    <meta property="og:description" content="Fabric is a 3D cloth and fabric studio for weaving, lighting, and animating seamless cloth loops." />
+    <meta property="og:url" content="https://fabric.barthkosi.com/" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Fabric" />
+    <meta name="twitter:description" content="Fabric is a 3D cloth and fabric studio for weaving, lighting, and animating seamless cloth loops." />
     <script>
       (() => {
         const LIGHT = "#f6f6f6";
@@ -40,48 +49,62 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" />
     <link rel="stylesheet" href="components/interface/components.css" />
     <link rel="stylesheet" href="style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.js"
+        }
+      }
+    </script>
   </head>
   <body>
     <div class="app-shell">
-      <h1 class="sr-only">Prototype Template</h1>
+      <h1 class="sr-only">Fabric</h1>
 
-      <main class="stage-area" aria-label="Prototype stage">
+      <main class="stage-area" aria-label="Fabric stage">
         <div class="stage-card" id="stage">
-          <div class="preview" id="preview" data-layout="card" data-align="center" data-surface="plain" data-grid="on" data-labels="on">
-            <div class="preview-grid" aria-hidden="true"></div>
-            <div class="preview-artboard" id="preview-artboard"></div>
+          <div class="stage-brand" aria-hidden="true">
+            <span class="stage-brand-mark"></span>
+            <span>Fabric</span>
+          </div>
+          <div class="preview" id="preview">
+            <canvas id="cloth-canvas" aria-label="3D cloth preview"></canvas>
           </div>
           <div class="stage-toast" id="stage-toast" role="status" aria-live="polite"></div>
+          <div class="export-progress" id="export-progress" hidden>
+            <span>Recording seamless loop</span>
+            <div class="export-progress-track"><div id="export-progress-bar"></div></div>
+          </div>
         </div>
 
         <div class="stage-toolbar-wrap" id="stage-toolbar-wrap">
           <div class="export-popover" id="export-popover" hidden>
-            <button type="button" class="popover-item" id="exp-copy-json">
-              <span class="popover-item-left" data-icon="copy">Copy JSON</span>
-              <span class="popover-meta">State</span>
+            <button type="button" class="popover-item" id="exp-png">
+              <span class="popover-item-left" data-icon="download">Export PNG</span>
+              <span class="popover-meta">Frame</span>
             </button>
-            <button type="button" class="popover-item" id="exp-copy-svg">
-              <span class="popover-item-left" data-icon="copy">Copy SVG</span>
-              <span class="popover-meta">Markup</span>
+            <button type="button" class="popover-item" id="exp-png-clear">
+              <span class="popover-item-left" data-icon="download">PNG Transparent</span>
+              <span class="popover-meta">Alpha</span>
             </button>
-            <button type="button" class="popover-item" id="exp-download-svg">
-              <span class="popover-item-left" data-icon="download">Download SVG</span>
-              <span class="popover-meta">Vector</span>
+            <button type="button" class="popover-item" id="exp-loop">
+              <span class="popover-item-left" data-icon="download">Seamless Loop</span>
+              <span class="popover-meta">Video</span>
             </button>
             <button type="button" class="popover-item is-danger" id="exp-reset">
-              <span class="popover-item-left" data-icon="reset">Reset Canvas</span>
+              <span class="popover-item-left" data-icon="reset">Reset Studio</span>
             </button>
           </div>
 
           <div class="stage-toolbar" role="toolbar" aria-label="Stage actions">
-            <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-grid" aria-label="Toggle grid" title="Toggle grid"></button>
+            <button type="button" class="if-btn if-btn-plain if-btn-sm is-active" id="tb-play" aria-label="Pause" title="Play / Pause"></button>
             <span class="toolbar-divider" aria-hidden="true"></span>
             <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-undo" aria-label="Undo" title="Undo (Ctrl/⌘ Z)"></button>
             <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-redo" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"></button>
             <span class="toolbar-divider" aria-hidden="true"></span>
-            <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-shuffle" aria-label="Cycle preset" title="Cycle preset layout"></button>
+            <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-shuffle" aria-label="Randomize" title="Randomize fabric"></button>
             <div class="if-btn-double">
-              <button type="button" id="tb-export" title="Copy JSON">
+              <button type="button" id="tb-export" title="Export PNG">
                 <span id="tb-export-icon"></span>
                 <span>Export</span>
               </button>
@@ -91,29 +114,27 @@
         </div>
       </main>
 
-      <aside class="sidebar" aria-label="Controls sidebar">
-        <div class="panel-tabs" id="panel-tabs" role="tablist" aria-label="Editor sections">
-          <button type="button" class="panel-tab" role="tab" data-tab="controls" aria-selected="true">Controls</button>
-          <button type="button" class="panel-tab" role="tab" data-tab="layouts" aria-selected="false">Layouts</button>
-          <button type="button" class="panel-tab" role="tab" data-tab="layers" aria-selected="false">
-            Layers <span class="panel-tab-count" id="tab-layer-count"></span>
-          </button>
+      <aside class="sidebar" aria-label="Fabric controls">
+        <div class="panel-tabs" id="panel-tabs" role="tablist" aria-label="Studio sections">
+          <button type="button" class="panel-tab" role="tab" data-tab="surface" aria-selected="true">Surface</button>
+          <button type="button" class="panel-tab" role="tab" data-tab="fabric" aria-selected="false">Fabric</button>
+          <button type="button" class="panel-tab" role="tab" data-tab="motion" aria-selected="false">Motion</button>
+          <button type="button" class="panel-tab" role="tab" data-tab="stage" aria-selected="false">Stage</button>
           <div class="panel-tab-indicator" aria-hidden="true"></div>
         </div>
 
         <div class="sidebar-body">
-          <div class="tab-pane" id="pane-controls" role="tabpanel"></div>
-          <div class="tab-pane" id="pane-layouts" role="tabpanel" hidden></div>
-          <div class="tab-pane" id="pane-layers" role="tabpanel" hidden>
-            <section class="if-section">
-              <ul class="layer-list" id="layer-list"></ul>
-            </section>
-          </div>
+          <div class="tab-pane" id="pane-surface" role="tabpanel"></div>
+          <div class="tab-pane" id="pane-fabric" role="tabpanel" hidden></div>
+          <div class="tab-pane" id="pane-motion" role="tabpanel" hidden></div>
+          <div class="tab-pane" id="pane-stage" role="tabpanel" hidden></div>
         </div>
       </aside>
     </div>
 
+    <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden />
+
     <script src="components/interface/components.js"></script>
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>
